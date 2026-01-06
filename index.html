@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal Digital KKMI Kecamatan Prigen</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- PapaParse (Untuk membaca Google Sheet CSV) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        kemenag: '#007A5E',
+                        kemenag_light: '#00A881',
+                        accent: '#F2C94C',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .hero-pattern {
+            background-color: #007A5E;
+            background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%2300a881' fill-opacity='0.15'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+        }
+        .card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .nav-active {
+            color: #007A5E;
+            border-bottom: 2px solid #007A5E;
+        }
+        /* Toast Animation */
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .toast-enter { animation: slideIn 0.5s forwards; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2"></div>
+
+    <!-- Navbar -->
+    <nav class="bg-white shadow-sm sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('madrasah')">
+                    <div class="w-10 h-10 bg-kemenag rounded-full flex items-center justify-center text-white font-bold">
+                        <i class="fa-solid fa-mosque"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-gray-800 leading-tight">KKMI KECAMATAN PRIGEN</h1>
+                        <p class="text-xs text-gray-500">Portal Data & Layanan Digital</p>
+                    </div>
+                </div>
+                
+                <!-- Desktop Menu -->
+                <div class="hidden md:flex space-x-8 text-sm font-medium text-gray-600 h-full items-center">
+                    <button onclick="switchTab('madrasah')" id="nav-madrasah" class="h-full px-1 flex items-center nav-active hover:text-kemenag transition">
+                        <i class="fa-solid fa-school mr-2"></i> Data Madrasah
+                    </button>
+                    <button onclick="switchTab('siswa')" id="nav-siswa" class="h-full px-1 flex items-center hover:text-kemenag transition border-b-2 border-transparent">
+                        <i class="fa-solid fa-users mr-2"></i> Direktori Siswa
+                    </button>
+                    <button onclick="switchTab('guru')" id="nav-guru" class="h-full px-1 flex items-center hover:text-kemenag transition border-b-2 border-transparent">
+                        <i class="fa-solid fa-chalkboard-user mr-2"></i> Direktori Guru
+                    </button>
+                    <a href="#" class="hover:text-kemenag flex items-center border-b-2 border-transparent"><i class="fa-solid fa-lock mr-2"></i> Login Admin</a>
+                </div>
+                
+                <!-- Mobile Menu Button -->
+                <button class="md:hidden text-gray-500 hover:text-kemenag">
+                    <i class="fa-solid fa-bars text-xl"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero & Infografis (Hanya Muncul di Tab Madrasah/Beranda) -->
+    <header id="hero-section" class="hero-pattern text-white pb-20 pt-10 transition-all duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-10">
+                <h2 class="text-3xl md:text-4xl font-bold mb-2">Pusat Data KKMI Prigen</h2>
+                <p class="text-emerald-100 text-lg">Mewujudkan Madrasah Hebat Bermartabat melalui Digitalisasi Data</p>
+                <div id="loading-indicator" class="hidden mt-4">
+                    <span class="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-white"></span>
+                    <p class="text-sm mt-2">Sinkronisasi dengan Google Sheet...</p>
+                </div>
+            </div>
+
+            <!-- Kartu Statistik -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 transform translate-y-6">
+                <!-- Stat 1 -->
+                <div class="bg-white text-gray-800 rounded-xl shadow-lg p-6 flex items-center border-b-4 border-yellow-400">
+                    <div class="p-4 bg-yellow-100 rounded-full text-yellow-600 mr-4">
+                        <i class="fa-solid fa-school text-2xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium uppercase">Total Lembaga</p>
+                        <h3 class="text-3xl font-bold" id="stat-lembaga">0</h3>
+                    </div>
+                </div>
+                <!-- Stat 2 -->
+                <div class="bg-white text-gray-800 rounded-xl shadow-lg p-6 flex items-center border-b-4 border-blue-400">
+                    <div class="p-4 bg-blue-100 rounded-full text-blue-600 mr-4">
+                        <i class="fa-solid fa-users text-2xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium uppercase">Total Siswa</p>
+                        <h3 class="text-3xl font-bold" id="stat-siswa">0</h3>
+                    </div>
+                </div>
+                <!-- Stat 3 -->
+                <div class="bg-white text-gray-800 rounded-xl shadow-lg p-6 flex items-center border-b-4 border-emerald-400">
+                    <div class="p-4 bg-emerald-100 rounded-full text-emerald-600 mr-4">
+                        <i class="fa-solid fa-chalkboard-user text-2xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium uppercase">Total Guru</p>
+                        <h3 class="text-3xl font-bold" id="stat-guru">0</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-grow pt-16 pb-12 bg-gray-50 min-h-[600px]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            
+            <!-- VIEW: DATA MADRASAH -->
+            <section id="view-madrasah" class="block animate-fade-in">
+                <!-- Toolbar -->
+                <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+                    <h3 class="text-2xl font-bold text-gray-800 border-l-4 border-kemenag pl-3">Direktori Madrasah</h3>
+                    <div class="relative w-full md:w-96">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3">
+                            <i class="fa-solid fa-search text-gray-400"></i>
+                        </span>
+                        <input type="text" id="searchMadrasah" class="w-full py-2 pl-10 pr-4 text-gray-700 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-kemenag focus:border-transparent" placeholder="Cari nama madrasah atau NSM...">
+                    </div>
+                </div>
+
+                <!-- Grid Container -->
+                <div id="madrasahContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- JS Generated Content -->
+                </div>
+                
+                <!-- Empty State -->
+                <div id="emptyStateMadrasah" class="hidden text-center py-20">
+                    <i class="fa-regular fa-folder-open text-6xl text-gray-300 mb-4"></i>
+                    <p class="text-gray-500 text-lg">Data madrasah tidak ditemukan.</p>
+                </div>
+            </section>
+
+
+            <!-- VIEW: DATA SISWA -->
+            <section id="view-siswa" class="hidden animate-fade-in">
+                <!-- Toolbar -->
+                <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                    <div>
+                        <h3 class="text-2xl font-bold text-gray-800 border-l-4 border-blue-600 pl-3">Direktori Siswa</h3>
+                        <p class="text-sm text-gray-500 mt-1 ml-4">Data seluruh siswa aktif di lingkungan KKMI Prigen.</p>
+                    </div>
+                    <div class="relative w-full md:w-80">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3">
+                            <i class="fa-solid fa-search text-gray-400"></i>
+                        </span>
+                        <input type="text" id="searchSiswa" class="w-full py-2 pl-10 pr-4 text-gray-700 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="Cari nama, NISN, atau asal sekolah...">
+                    </div>
+                </div>
+
+                <!-- Table Container -->
+                <div class="bg-white rounded-lg shadow overflow-hidden border border-gray-200">
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nama Siswa</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">NISN</th>
+                                    <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">L/P</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kelas</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Asal Madrasah</th>
+                                    <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="siswaTableBody" class="bg-white divide-y divide-gray-200">
+                                <!-- JS Generated Rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <!-- Empty State Table -->
+                    <div id="emptyStateSiswa" class="hidden text-center py-10">
+                        <p class="text-gray-500">Data siswa tidak ditemukan.</p>
+                    </div>
+                    <div class="bg-gray-50 px-6 py-3 border-t border-gray-200 text-xs text-gray-500 flex justify-between">
+                         <span>Menampilkan data sample</span>
+                         <span>Total Data: <b id="countSiswaTable">0</b></span>
+                    </div>
+                </div>
+            </section>
+
+
+            <!-- VIEW: DATA GURU -->
+            <section id="view-guru" class="hidden animate-fade-in">
+                <!-- Toolbar -->
+                <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                    <div>
+                        <h3 class="text-2xl font-bold text-gray-800 border-l-4 border-emerald-600 pl-3">Direktori Guru</h3>
+                        <p class="text-sm text-gray-500 mt-1 ml-4">Data pendidik dan tenaga kependidikan.</p>
+                    </div>
+                    <div class="relative w-full md:w-80">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3">
+                            <i class="fa-solid fa-search text-gray-400"></i>
+                        </span>
+                        <input type="text" id="searchGuru" class="w-full py-2 pl-10 pr-4 text-gray-700 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent" placeholder="Cari nama, NUPTK, atau mapel...">
+                    </div>
+                </div>
+
+                <!-- Table Container -->
+                <div class="bg-white rounded-lg shadow overflow-hidden border border-gray-200">
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nama Guru</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">NUPTK / PegID</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Mata Pelajaran</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Asal Madrasah</th>
+                                    <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="guruTableBody" class="bg-white divide-y divide-gray-200">
+                                <!-- JS Generated Rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <!-- Empty State Table -->
+                    <div id="emptyStateGuru" class="hidden text-center py-10">
+                        <p class="text-gray-500">Data guru tidak ditemukan.</p>
+                    </div>
+                    <div class="bg-gray-50 px-6 py-3 border-t border-gray-200 text-xs text-gray-500 flex justify-between">
+                         <span>Menampilkan data sample</span>
+                         <span>Total Data: <b id="countGuruTable">0</b></span>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-gray-300 py-8 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div class="mb-4 md:mb-0">
+                    <span class="font-bold text-white text-lg">KKMI KECAMATAN PRIGEN</span>
+                    <p class="text-sm mt-1">Sekretariat : Jl. Raya Wilo - Ketanireng Kec. Prigen</p>
+                </div>
+                <div class="text-sm">
+                    &copy; 2025 Portal KKMI Prigen. Developed for Madrasah Digital.
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Modal Detail Madrasah -->
+    <div id="detailModal" class="fixed inset-0 z-50 hidden overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" onclick="closeModal()"></div>
+        <div class="flex items-center justify-center min-h-screen p-4 text-center sm:p-0">
+            <div class="relative bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:max-w-lg w-full">
+                <!-- Header -->
+                <div class="relative h-32 bg-kemenag">
+                    <button onclick="closeModal()" class="absolute top-2 right-2 bg-black bg-opacity-20 text-white rounded-full p-2 hover:bg-opacity-40 transition">
+                        <i class="fa-solid fa-times w-4 h-4 flex items-center justify-center"></i>
+                    </button>
+                    <div class="absolute -bottom-8 left-6">
+                         <div class="w-20 h-20 bg-white p-1 rounded-lg shadow-md">
+                            <img src="" id="modal-logo" class="w-full h-full rounded object-cover" alt="Logo">
+                         </div>
+                    </div>
+                </div>
+                <!-- Body -->
+                <div class="px-6 pt-10 pb-6">
+                    <div class="flex justify-between items-start">
+                        <div>
+                             <span id="modal-jenjang" class="text-xs font-bold px-2 py-1 rounded bg-blue-100 text-blue-800">MI</span>
+                             <h3 class="text-2xl font-bold text-gray-900 mt-1" id="modal-nama">Nama Madrasah</h3>
+                             <p class="text-sm text-gray-500 flex items-center gap-1 mt-1">
+                                <i class="fa-solid fa-location-dot text-red-500"></i> <span id="modal-alamat">Alamat Lengkap</span>
+                             </p>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4 mt-6">
+                        <div class="bg-gray-50 p-3 rounded-lg border text-center">
+                            <p class="text-xs text-gray-500 uppercase">NSM</p>
+                            <p class="font-mono font-bold text-gray-800" id="modal-nsm">...</p>
+                        </div>
+                        <div class="bg-gray-50 p-3 rounded-lg border text-center">
+                            <p class="text-xs text-gray-500 uppercase">NPSN</p>
+                            <p class="font-mono font-bold text-gray-800" id="modal-npsn">...</p>
+                        </div>
+                        <div class="col-span-2 bg-gray-50 p-3 rounded-lg border text-center">
+                            <p class="text-xs text-gray-500 uppercase">Kepala Madrasah</p>
+                            <p class="font-bold text-gray-800 text-sm truncate" id="modal-kamad">...</p>
+                        </div>
+                        <div class="bg-blue-50 p-3 rounded-lg border border-blue-100 text-center">
+                            <p class="text-xs text-blue-600 uppercase">Siswa</p>
+                            <p class="font-bold text-blue-800 text-xl" id="modal-siswa">0</p>
+                        </div>
+                        <div class="bg-emerald-50 p-3 rounded-lg border border-emerald-100 text-center">
+                            <p class="text-xs text-emerald-600 uppercase">Guru</p>
+                            <p class="font-bold text-emerald-800 text-xl" id="modal-guru">0</p>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 border-t pt-4">
+                        <h4 class="font-bold text-gray-800 mb-3 text-sm uppercase flex items-center gap-2">
+                            <i class="fa-solid fa-users-viewfinder text-kemenag"></i> Rekapitulasi Siswa
+                        </h4>
+                        <div class="overflow-x-auto rounded-lg border border-gray-200">
+                            <table class="min-w-full text-sm text-left">
+                                <thead class="bg-gray-50 text-gray-600 font-medium border-b border-gray-200">
+                                    <tr>
+                                        <th class="px-4 py-2">Kelas</th>
+                                        <th class="px-4 py-2 text-center text-blue-600 w-20">L</th>
+                                        <th class="px-4 py-2 text-center text-pink-500 w-20">P</th>
+                                        <th class="px-4 py-2 text-center font-bold w-20">Jml</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="modal-table-body" class="divide-y divide-gray-100"></tbody>
+                                <tfoot class="bg-gray-50 font-bold text-gray-700 text-xs">
+                                    <tr>
+                                        <td class="px-4 py-2">TOTAL</td>
+                                        <td class="px-4 py-2 text-center" id="modal-total-l">0</td>
+                                        <td class="px-4 py-2 text-center" id="modal-total-p">0</td>
+                                        <td class="px-4 py-2 text-center" id="modal-total-all">0</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 flex flex-col gap-2">
+                         <!-- Website Button -->
+                        <a id="modal-btn-web" href="#" target="_blank" class="w-full bg-indigo-600 text-white text-center py-2 rounded-lg hover:bg-indigo-700 transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-globe"></i> Kunjungi Website Resmi
+                        </a>
+                        <div class="flex gap-2">
+                            <a id="modal-btn-rdm" href="#" target="_blank" class="flex-1 bg-green-600 text-white text-center py-2 rounded-lg hover:bg-green-700 transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-server"></i> Buka RDM
+                            </a>
+                            <a id="modal-btn-cbt" href="#" target="_blank" class="flex-1 bg-blue-600 text-white text-center py-2 rounded-lg hover:bg-blue-700 transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-laptop-code"></i> Buka CBT
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT -->
+    <script>
+        // === KONFIGURASI GOOGLE SHEET ===
+        const ORIGINAL_SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTbGsnmruNSknev4KNM1fOkjE-ZZhYiaowQXOe-LaLRiOyZGK0j8r6a1NEdBwLV9appErpSfA9x1iki/pub?gid=0&single=true&output=csv';
+
+        // === 1. DATA MASTER (FALLBACK / DATA CONTOH) ===
+        // Struktur data diperbarui sesuai permintaan kolom
+        let dataMadrasah = [
+            {
+                id: 1, nsm: "1112350001", npsn: "60712345", nama: "MI Al-Hidayah Islamiyah", jenjang: "MI",
+                alamat: "Jl. Mawar No. 10, Desa Sukamaju", kamad: "H. Ahmad Fauzi, S.Pd.I",
+                siswa: 245, guru: 18, foto: "https://placehold.co/600x400/007A5E/FFF?text=MI+Al-Hidayah",
+                rdm_link: "https://rdm.hidayah.sch.id", cbt_link: "https://cbt.hidayah.sch.id", website: "https://hidayah.sch.id",
+                rincian: [{ kelas: "1 A", l: 15, p: 12 }, { kelas: "1 B", l: 14, p: 13 }, { kelas: "6 A", l: 15, p: 10 }]
+            },
+            {
+                id: 2, nsm: "1212350002", npsn: "60712346", nama: "MTs Nurul Ulum", jenjang: "MTs",
+                alamat: "Jl. Melati Raya, Kec. Maju Jaya", kamad: "Dra. Siti Aminah",
+                siswa: 312, guru: 24, foto: "https://placehold.co/600x400/1e3a8a/FFF?text=MTs+Nurul+Ulum",
+                rdm_link: "http://192.168.1.50:8080", cbt_link: "", website: "",
+                rincian: [{ kelas: "7 A", l: 15, p: 20 }, { kelas: "8 A", l: 20, p: 15 }, { kelas: "9 A", l: 19, p: 21 }]
+            },
+            {
+                id: 3, nsm: "1312350005", npsn: "60712347", nama: "MA Negeri 1 Maju Jaya", jenjang: "MA",
+                alamat: "Jl. Pendidikan No. 1", kamad: "Dr. Budi Santoso, M.Pd",
+                siswa: 560, guru: 45, foto: "https://placehold.co/600x400/991b1b/FFF?text=MAN+1",
+                rdm_link: "https://rdm.man1majujaya.sch.id", cbt_link: "https://cbt.man1majujaya.sch.id", website: "https://man1majujaya.sch.id",
+                rincian: [{ kelas: "X MIPA 1", l: 15, p: 20 }, { kelas: "XI IPS 1", l: 22, p: 18 }, { kelas: "XII Agama", l: 30, p: 35 }]
+            }
+        ];
+
+        // Global Variable untuk menyimpan data Siswa dan Guru (Generated)
+        let dataSiswa = [];
+        let dataGuru = [];
+
+        // === FUNGSI INIT DATA (FETCH with PROXY FAILOVER) ===
+        // Menggunakan fetch manual agar lebih robust terhadap error CORS/Network
+        async function initData() {
+            if (!ORIGINAL_SHEET_URL || ORIGINAL_SHEET_URL.trim() === '') {
+                finishInitialization();
+                return;
+            }
+
+            document.getElementById('loading-indicator').classList.remove('hidden');
+
+            const proxies = [
+                // Proxy 1: CORSProxy.io (Cepat)
+                `https://corsproxy.io/?${encodeURIComponent(ORIGINAL_SHEET_URL)}`,
+                // Proxy 2: AllOrigins (Backup)
+                `https://api.allorigins.win/raw?url=${encodeURIComponent(ORIGINAL_SHEET_URL)}`,
+                // Proxy 3: Backup lain jika perlu
+                `https://cors-anywhere.herokuapp.com/${ORIGINAL_SHEET_URL}` 
+            ];
+
+            let csvText = null;
+
+            // Try Proxies sequentially
+            for (const proxyUrl of proxies) {
+                try {
+                    console.log(`Mencoba mengambil data dari: ${proxyUrl}`);
+                    const response = await fetch(proxyUrl);
+                    if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
+                    csvText = await response.text();
+                    
+                    // Validasi: Cek apakah hasilnya benar CSV (misal mengandung "NSM")
+                    if(csvText && csvText.includes("NSM")) {
+                        console.log("Berhasil mengambil data!");
+                        break; // Stop loop jika berhasil
+                    } else {
+                        throw new Error("Data yang diterima bukan CSV valid");
+                    }
+                } catch (err) {
+                    console.warn(`Gagal dengan proxy ${proxyUrl}:`, err);
+                    // Lanjut ke proxy berikutnya...
+                }
+            }
+
+            // Process Data
+            if (csvText) {
+                Papa.parse(csvText, {
+                    header: true,
+                    complete: function(results) {
+                         // Transformasi Data dari CSV ke Format Aplikasi
+                        const sheetData = results.data.filter(row => row['NSM']); 
+                        
+                        if(sheetData.length > 0) {
+                            dataMadrasah = sheetData.map((row, index) => ({
+                                id: index + 1,
+                                nsm: row['NSM'] || '-',
+                                npsn: row['NPSN'] || '-',
+                                nama: row['Nama Lembaga'] || 'Tanpa Nama',
+                                jenjang: detectJenjang(row['Nama Lembaga']),
+                                alamat: row['Alamat'] || '-',
+                                kamad: row['Kepala Madrasah'] || '-',
+                                siswa: parseInt(row['Jumlah Siswa']) || 0,
+                                guru: parseInt(row['Jumlah Guru']) || 0,
+                                foto: row['Link Foto'] || `https://placehold.co/600x400/007A5E/FFF?text=${encodeURIComponent(row['Nama Lembaga'] || 'Madrasah')}`,
+                                website: row['Link Web'] || '',
+                                rdm_link: row['Link RDM'] || '',
+                                cbt_link: row['Link CBT'] || '',
+                                rincian: parseRincian(row, parseInt(row['Jumlah Siswa']) || 0) 
+                            }));
+                            showToast("Data berhasil dimuat dari Spreadsheet!", "success");
+                        } else {
+                             showToast("Data Spreadsheet kosong, menggunakan data dummy.", "info");
+                        }
+                        finishInitialization();
+                    },
+                    error: function(err) {
+                        console.error("PapaParse Error:", err);
+                        showToast("Gagal memparsing CSV. Menggunakan data offline.", "error");
+                        finishInitialization();
+                    }
+                });
+            } else {
+                console.error("Semua proxy gagal.");
+                showToast("Gagal memuat data (Jaringan/CORS). Menggunakan data offline.", "error");
+                finishInitialization();
+            }
+        }
+        
+        // Custom Toast Function
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            // Colors
+            let bgClass = 'bg-gray-800';
+            if(type === 'error') bgClass = 'bg-red-600';
+            if(type === 'success') bgClass = 'bg-green-600';
+            if(type === 'info') bgClass = 'bg-blue-600';
+            
+            toast.className = `${bgClass} text-white px-4 py-3 rounded-lg shadow-lg text-sm font-medium toast-enter flex items-center gap-2 max-w-sm`;
+            toast.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-info'}"></i> <span>${message}</span>`;
+            
+            container.appendChild(toast);
+            
+            // Remove after 3 seconds
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'transition-opacity', 'duration-500');
+                setTimeout(() => toast.remove(), 500);
+            }, 5000);
+        }
+
+        // Helper: Deteksi Jenjang dari Nama
+        function detectJenjang(nama) {
+            if(!nama) return 'MI';
+            const lower = nama.toLowerCase();
+            if(lower.includes('mi ') || lower.includes('ibtidaiyah')) return 'MI';
+            if(lower.includes('mts') || lower.includes('tsanawiyah')) return 'MTs';
+            if(lower.includes('ma ') || lower.includes('aliyah')) return 'MA';
+            return 'MI';
+        }
+
+        function finishInitialization() {
+            document.getElementById('loading-indicator').classList.add('hidden');
+            generateDummyData(); 
+            updateStats(dataMadrasah);
+            renderMadrasah(dataMadrasah);
+            renderSiswa(dataSiswa);
+            renderGuru(dataGuru);
+        }
+
+        // Helper: Parse Rincian dari Kolom Spreadsheet (1L, 1P, dst)
+        function parseRincian(row, totalSiswa) {
+            let rincian = [];
+            let hasData = false;
+
+            // Cek kolom 1L s/d 12L (Mengakomodir MI: 1-6, MTs: 7-9, MA: 10-12)
+            // Loop sampai 12 untuk antisipasi jika user menggunakan 7L, 8L dst untuk MTs
+            for (let i = 1; i <= 12; i++) {
+                // Cek variasi nama kolom (misal: "1L" atau "1 L")
+                let l = parseInt(row[`${i}L`]) || parseInt(row[`${i} L`]) || 0;
+                let p = parseInt(row[`${i}P`]) || parseInt(row[`${i} P`]) || 0;
+
+                if (l > 0 || p > 0) {
+                    rincian.push({ kelas: `Kelas ${i}`, l: l, p: p });
+                    hasData = true;
+                }
+            }
+
+            // Fallback jika tidak ada data detail di kolom L/P, gunakan generator dummy
+            if (!hasData) {
+                return generateDummyRincian(totalSiswa);
+            }
+            
+            return rincian;
+        }
+
+        // Helper: Buat rincian kelas dummy agar modal tidak kosong
+        function generateDummyRincian(totalSiswa) {
+            if(totalSiswa <= 0) return [];
+            const rombelCount = Math.ceil(totalSiswa / 30); 
+            let rincian = [];
+            let sisa = totalSiswa;
+            
+            for(let i=1; i<=rombelCount; i++) {
+                let current = (i === rombelCount) ? sisa : Math.floor(totalSiswa/rombelCount);
+                let l = Math.floor(current / 2);
+                let p = current - l;
+                rincian.push({ kelas: `Kelas ${i}`, l: l, p: p });
+                sisa -= current;
+            }
+            return rincian;
+        }
+
+
+        // === 2. GENERATE DUMMY DATA SISWA & GURU (Untuk Demo Direktori) ===
+        function generateDummyData() {
+            dataSiswa = [];
+            dataGuru = [];
+            
+            const randomName = (type) => {
+                const names = type === 'M' 
+                    ? ["Ahmad", "Budi", "Cecep", "Dedi", "Faisal", "Hendra", "Iwan", "Joko", "Rizky", "Zainal"] 
+                    : ["Ani", "Bunga", "Citra", "Dewi", "Fitri", "Gita", "Hani", "Indah", "Rina", "Siti"];
+                const lastNames = ["Saputra", "Hidayat", "Pratama", "Santoso", "Wijaya", "Kusuma", "Ramadhan", "Nugroho"];
+                return names[Math.floor(Math.random() * names.length)] + " " + lastNames[Math.floor(Math.random() * lastNames.length)];
+            };
+
+            const totalToGen = 100;
+            for(let i=0; i<totalToGen; i++) {
+                if(dataMadrasah.length === 0) break;
+                const madrasah = dataMadrasah[Math.floor(Math.random() * dataMadrasah.length)];
+                const gender = Math.random() > 0.5 ? 'L' : 'P';
+                dataSiswa.push({
+                    id: `S-${i+1}`,
+                    nama: randomName(gender == 'L' ? 'M' : 'F'),
+                    nisn: "00" + Math.floor(Math.random() * 89999999 + 10000000),
+                    jk: gender,
+                    kelas: madrasah.jenjang === 'MI' ? Math.floor(Math.random()*6+1) : (madrasah.jenjang === 'MTs' ? Math.floor(Math.random()*3+7) : Math.floor(Math.random()*3+10)),
+                    asal_sekolah: madrasah.nama,
+                    status: "Aktif"
+                });
+            }
+
+            for(let i=0; i<50; i++) {
+                if(dataMadrasah.length === 0) break;
+                const madrasah = dataMadrasah[Math.floor(Math.random() * dataMadrasah.length)];
+                const gender = Math.random() > 0.5 ? 'L' : 'P';
+                dataGuru.push({
+                    id: `G-${i+1}`,
+                    nama: (gender === 'L' ? "Ust. " : "Ustdz. ") + randomName(gender == 'L' ? 'M' : 'F') + ", S.Pd",
+                    nuptk: Math.floor(Math.random() * 8999999999999999 + 1000000000000000).toString(),
+                    mapel: ["Matematika", "B. Indonesia", "IPA", "IPS", "B. Arab"][Math.floor(Math.random()*5)],
+                    asal_sekolah: madrasah.nama
+                });
+            }
+        }
+        
+        // === 3. RENDER FUNCTIONS ===
+
+        // A. Render Madrasah (Grid)
+        function renderMadrasah(data) {
+            const container = document.getElementById('madrasahContainer');
+            const emptyState = document.getElementById('emptyStateMadrasah');
+            container.innerHTML = '';
+            
+            if(!data || data.length === 0) { emptyState.classList.remove('hidden'); return; } 
+            else { emptyState.classList.add('hidden'); }
+
+            data.forEach(m => {
+                let badgeColor = m.jenjang === 'MI' ? 'bg-green-100 text-green-800' : (m.jenjang === 'MTs' ? 'bg-blue-100 text-blue-800' : 'bg-red-100 text-red-800');
+                
+                // Button Styling Logic
+                const btnStyle = (link, color) => link && link !== '-' && link !== ''
+                    ? `bg-${color}-50 text-${color}-700 hover:bg-${color}-100 border-${color}-200` 
+                    : `bg-gray-50 text-gray-400 cursor-not-allowed border-gray-100 opacity-60`;
+                
+                const rdmLink = (m.rdm_link && m.rdm_link !== '-') ? m.rdm_link : '#';
+                const cbtLink = (m.cbt_link && m.cbt_link !== '-') ? m.cbt_link : '#';
+                const webLink = (m.website && m.website !== '-') ? m.website : '#';
+
+                const card = `
+                <div class="bg-white rounded-xl shadow border border-gray-100 overflow-hidden card-hover transition-all duration-300 flex flex-col h-full">
+                    <div class="relative h-40 bg-gray-200 overflow-hidden group">
+                        <img src="${m.foto}" class="w-full h-full object-cover transition duration-500 group-hover:scale-110" onerror="this.src='https://placehold.co/600x400?text=No+Image'">
+                        <div class="absolute top-3 left-3"><span class="px-2 py-1 rounded text-xs font-bold ${badgeColor}">${m.jenjang}</span></div>
+                    </div>
+                    <div class="p-5 flex-grow flex flex-col">
+                        <div class="flex-grow">
+                            <h4 class="font-bold text-gray-800 text-lg leading-snug mb-2">${m.nama}</h4>
+                            <p class="text-gray-500 text-sm flex items-start gap-1 mb-4"><i class="fa-solid fa-map-pin mt-1 text-kemenag_light"></i> ${m.alamat}</p>
+                            <div class="flex justify-between items-center bg-gray-50 rounded-lg p-2 mb-4 border border-gray-100">
+                                <div class="text-center w-1/2 border-r border-gray-200"><span class="block text-xs text-gray-400 uppercase">Siswa</span><span class="block font-bold text-gray-700">${m.siswa}</span></div>
+                                <div class="text-center w-1/2"><span class="block text-xs text-gray-400 uppercase">Guru</span><span class="block font-bold text-gray-700">${m.guru}</span></div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 mt-2">
+                             <a href="${webLink}" target="${webLink !== '#' ? '_blank' : '_self'}" class="border text-center py-2 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1 ${btnStyle(m.website, 'indigo')}" title="Website"><i class="fa-solid fa-globe"></i></a>
+                             <a href="${rdmLink}" target="${rdmLink !== '#' ? '_blank' : '_self'}" class="border text-center py-2 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1 ${btnStyle(m.rdm_link, 'green')}" title="RDM"><i class="fa-solid fa-server"></i></a>
+                             <a href="${cbtLink}" target="${cbtLink !== '#' ? '_blank' : '_self'}" class="border text-center py-2 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1 ${btnStyle(m.cbt_link, 'blue')}" title="CBT"><i class="fa-solid fa-laptop"></i></a>
+                        </div>
+                        <button onclick="openModal(${m.id})" class="mt-3 w-full text-center text-sm text-gray-500 hover:text-kemenag underline decoration-dotted">Lihat Profil Lengkap</button>
+                    </div>
+                </div>`;
+                container.innerHTML += card;
+            });
+        }
+
+        // B. Render Siswa (Table)
+        function renderSiswa(data) {
+            const tbody = document.getElementById('siswaTableBody');
+            const empty = document.getElementById('emptyStateSiswa');
+            tbody.innerHTML = '';
+            document.getElementById('countSiswaTable').innerText = data.length;
+
+            if(data.length === 0) { empty.classList.remove('hidden'); return; }
+            else { empty.classList.add('hidden'); }
+
+            data.forEach(s => {
+                const row = `
+                <tr class="hover:bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap"><div class="text-sm font-medium text-gray-900">${s.nama}</div></td>
+                    <td class="px-6 py-4 whitespace-nowrap"><div class="text-sm text-gray-500">${s.nisn}</div></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-center"><span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${s.jk === 'L' ? 'bg-blue-100 text-blue-800' : 'bg-pink-100 text-pink-800'}">${s.jk}</span></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${s.kelas}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${s.asal_sekolah}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-center"><span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Aktif</span></td>
+                </tr>`;
+                tbody.innerHTML += row;
+            });
+        }
+
+        // C. Render Guru (Table)
+        function renderGuru(data) {
+            const tbody = document.getElementById('guruTableBody');
+            const empty = document.getElementById('emptyStateGuru');
+            tbody.innerHTML = '';
+            document.getElementById('countGuruTable').innerText = data.length;
+
+            if(data.length === 0) { empty.classList.remove('hidden'); return; }
+            else { empty.classList.add('hidden'); }
+
+            data.forEach(g => {
+                const row = `
+                <tr class="hover:bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap"><div class="flex items-center"><div class="flex-shrink-0 h-8 w-8 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 mr-3"><i class="fa-solid fa-user"></i></div><div class="text-sm font-medium text-gray-900">${g.nama}</div></div></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${g.nuptk}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${g.mapel}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${g.asal_sekolah}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-center text-sm font-medium">
+                        <a href="#" class="text-indigo-600 hover:text-indigo-900">Detail</a>
+                    </td>
+                </tr>`;
+                tbody.innerHTML += row;
+            });
+        }
+
+        // === 4. TAB NAVIGATION LOGIC ===
+        function switchTab(tabName) {
+            // Hide all sections
+            document.getElementById('view-madrasah').classList.add('hidden');
+            document.getElementById('view-siswa').classList.add('hidden');
+            document.getElementById('view-guru').classList.add('hidden');
+
+            // Reset nav styles
+            document.getElementById('nav-madrasah').classList.remove('nav-active');
+            document.getElementById('nav-siswa').classList.remove('nav-active');
+            document.getElementById('nav-guru').classList.remove('nav-active');
+            document.getElementById('nav-madrasah').classList.add('border-transparent');
+            document.getElementById('nav-siswa').classList.add('border-transparent');
+            document.getElementById('nav-guru').classList.add('border-transparent');
+
+            // Show selected & Style nav
+            document.getElementById('view-' + tabName).classList.remove('hidden');
+            const activeNav = document.getElementById('nav-' + tabName);
+            activeNav.classList.add('nav-active');
+            activeNav.classList.remove('border-transparent');
+
+            // Handle Hero visibility (Only show on Home)
+            const hero = document.getElementById('hero-section');
+            if(tabName === 'madrasah') {
+                hero.classList.remove('hidden');
+            } else {
+                hero.classList.add('hidden');
+            }
+        }
+
+        // === 5. SEARCH LOGIC ===
+        document.getElementById('searchMadrasah').addEventListener('input', (e) => {
+            const val = e.target.value.toLowerCase();
+            renderMadrasah(dataMadrasah.filter(m => m.nama.toLowerCase().includes(val) || m.nsm.includes(val)));
+        });
+
+        document.getElementById('searchSiswa').addEventListener('input', (e) => {
+            const val = e.target.value.toLowerCase();
+            renderSiswa(dataSiswa.filter(s => s.nama.toLowerCase().includes(val) || s.nisn.includes(val) || s.asal_sekolah.toLowerCase().includes(val)));
+        });
+
+        document.getElementById('searchGuru').addEventListener('input', (e) => {
+            const val = e.target.value.toLowerCase();
+            renderGuru(dataGuru.filter(g => g.nama.toLowerCase().includes(val) || g.nuptk.includes(val) || g.mapel.toLowerCase().includes(val)));
+        });
+
+        // === 6. MODAL LOGIC (Original) ===
+        function openModal(id) {
+            const m = dataMadrasah.find(item => item.id === id);
+            if(!m) return;
+            document.getElementById('modal-nama').innerText = m.nama;
+            document.getElementById('modal-jenjang').innerText = m.jenjang;
+            document.getElementById('modal-alamat').innerText = m.alamat;
+            document.getElementById('modal-nsm').innerText = m.nsm;
+            document.getElementById('modal-npsn').innerText = m.npsn; // Added NPSN
+            document.getElementById('modal-kamad').innerText = m.kamad;
+            document.getElementById('modal-siswa').innerText = m.siswa;
+            document.getElementById('modal-guru').innerText = m.guru;
+            document.getElementById('modal-logo').src = `https://ui-avatars.com/api/?name=${m.nama}&background=random&size=128`;
+
+            const tbody = document.getElementById('modal-table-body');
+            tbody.innerHTML = '';
+            let sumL = 0, sumP = 0;
+            if (m.rincian && m.rincian.length > 0) {
+                m.rincian.forEach(row => {
+                    const totalRow = row.l + row.p;
+                    sumL += row.l; sumP += row.p;
+                    tbody.innerHTML += `<tr class="hover:bg-gray-50 transition"><td class="px-4 py-2 font-medium text-gray-800 border-b border-gray-100">${row.kelas}</td><td class="px-4 py-2 text-center text-gray-600 border-b border-gray-100">${row.l}</td><td class="px-4 py-2 text-center text-gray-600 border-b border-gray-100">${row.p}</td><td class="px-4 py-2 text-center font-bold text-gray-800 border-b border-gray-100">${totalRow}</td></tr>`;
+                });
+            } else { tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-gray-400 italic">Data rincian belum tersedia.</td></tr>'; }
+            document.getElementById('modal-total-l').innerText = sumL;
+            document.getElementById('modal-total-p').innerText = sumP;
+            document.getElementById('modal-total-all').innerText = sumL + sumP;
+            
+            // Buttons logic...
+            const btnRdm = document.getElementById('modal-btn-rdm');
+            const btnCbt = document.getElementById('modal-btn-cbt');
+            const btnWeb = document.getElementById('modal-btn-web');
+
+            // Website Button Logic
+            if(m.website && m.website !== '-' && m.website !== '') {
+                btnWeb.href = m.website;
+                btnWeb.classList.remove('hidden');
+            } else {
+                btnWeb.classList.add('hidden');
+            }
+
+            if(m.rdm_link && m.rdm_link !== '-' && m.rdm_link !== '') { 
+                btnRdm.href = m.rdm_link; btnRdm.classList.replace('bg-gray-300','bg-green-600'); btnRdm.classList.remove('cursor-not-allowed'); btnRdm.innerText = "Buka RDM"; 
+            } else { 
+                btnRdm.href = "#"; btnRdm.classList.replace('bg-green-600','bg-gray-300'); btnRdm.classList.add('cursor-not-allowed'); btnRdm.innerText = "RDM -"; 
+            }
+
+            if(m.cbt_link && m.cbt_link !== '-' && m.cbt_link !== '') { 
+                btnCbt.href = m.cbt_link; btnCbt.classList.replace('bg-gray-300','bg-blue-600'); btnCbt.classList.remove('cursor-not-allowed'); btnCbt.innerText = "Buka CBT"; 
+            } else { 
+                btnCbt.href = "#"; btnCbt.classList.replace('bg-blue-600','bg-gray-300'); btnCbt.classList.add('cursor-not-allowed'); btnCbt.innerText = "CBT -"; 
+            }
+
+            document.getElementById('detailModal').classList.remove('hidden');
+        }
+
+        function closeModal() { document.getElementById('detailModal').classList.add('hidden'); }
+        document.onkeydown = function(evt) { if (evt.keyCode == 27) closeModal(); };
+
+        // === INIT ===
+        function updateStats(data) {
+            document.getElementById('stat-lembaga').innerText = data.length;
+            document.getElementById('stat-siswa').innerText = data.reduce((s, i) => s + i.siswa, 0).toLocaleString('id-ID');
+            document.getElementById('stat-guru').innerText = data.reduce((s, i) => s + i.guru, 0).toLocaleString('id-ID');
+        }
+        
+        // Start Initialization
+        initData();
+
+    </script>
+</body>
+</html>
